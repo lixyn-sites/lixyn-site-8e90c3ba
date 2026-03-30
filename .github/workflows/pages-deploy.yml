@@ -1,0 +1,115 @@
+# Cloudflare Pages (Wrangler) — dépôts site autonomes (racine = template).
+# Exclut le dépôt « site-template » (source de vérité uniquement).
+# Secrets : CLOUDFLARE_* / CF_PAGES_PROJECT_NAME — dépôt ou organisation (Settings → Secrets).
+# Les secrets d’org sont lus comme les secrets repo (mêmes noms) si le dépôt y a accès.
+# Le token API doit pouvoir créer des projets Pages (ex. « Account » → « Cloudflare Pages » → Edit).
+# Nom du projet Pages par défaut = nom du dépôt GitHub (ex. lixyn-site-a1b2c3d4).
+name: Site — Cloudflare Pages
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_name:
+        description: "Override du nom projet Pages (vide = nom du dépôt, ou secret CF_PAGES_PROJECT_NAME)"
+        required: false
+        type: string
+  push:
+    branches: [main, master]
+
+concurrency:
+  group: site-pages-deploy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Pas de `secrets` dans `if` (non autorisé par GitHub Actions) — vérif en step ci-dessous.
+    if: |
+      github.event.repository.name != 'site-template' &&
+      (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
+    permissions:
+      contents: read
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify Cloudflare secrets
+        run: |
+          set -e
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::error::Définir CLOUDFLARE_API_TOKEN et CLOUDFLARE_ACCOUNT_ID (secrets dépôt ou organisation avec accès à ce dépôt)."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Install dependencies
+        run: |
+          set -e
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --frozen-lockfile
+          else
+            pnpm install
+          fi
+
+      - name: Build Astro
+        run: pnpm run build
+
+      - name: Resolve Cloudflare Pages project name
+        id: project
+        env:
+          INPUT_PROJECT_NAME: ${{ github.event.inputs.project_name }}
+          SECRET_PROJECT_NAME: ${{ secrets.CF_PAGES_PROJECT_NAME }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          set -e
+          if [ -n "$INPUT_PROJECT_NAME" ]; then
+            echo "name=$INPUT_PROJECT_NAME" >> "$GITHUB_OUTPUT"
+          elif [ -n "$SECRET_PROJECT_NAME" ]; then
+            echo "name=$SECRET_PROJECT_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=$REPO_NAME" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Wrangler ne crée pas le projet en CI (création interactive = TTY uniquement).
+      - name: Ensure Cloudflare Pages project exists
+        env:
+          PROJECT_NAME: ${{ steps.project.outputs.name }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          BRANCH="${DEFAULT_BRANCH:-main}"
+          LIST_JSON=$(pnpm exec wrangler pages project list --json)
+          if echo "$LIST_JSON" | jq -e --arg n "$PROJECT_NAME" '.[] | select(."Project Name" == $n)' >/dev/null 2>&1; then
+            echo "Pages project '$PROJECT_NAME' existe déjà."
+          else
+            echo "Création du projet Pages '$PROJECT_NAME' (branche production: $BRANCH)…"
+            pnpm exec wrangler pages project create "$PROJECT_NAME" --production-branch="$BRANCH"
+          fi
+
+      # Appeler wrangler directement (pnpm run … -- peut faire perdre --project-name → fallback wrangler.toml « replace-me »).
+      - name: Deploy to Cloudflare Pages (Wrangler)
+        id: deploy
+        run: |
+          set -euo pipefail
+          OUT=$(pnpm exec wrangler pages deploy dist \
+            --project-name="${{ steps.project.outputs.name }}" \
+            --commit-hash="${{ github.sha }}" \
+            --commit-dirty=true \
+            2>&1) || { echo "$OUT"; exit 1; }
+          echo "$OUT"
+          URL=$(echo "$OUT" | grep -oE 'https://[a-zA-Z0-9.-]+\.pages\.dev' | head -1 || true)
+          if [ -z "$URL" ]; then
+            echo "::error::Impossible d’extraire l’URL *.pages.dev depuis la sortie Wrangler."
+            exit 1
+          fi
+          echo "url=$URL" >> "$GITHUB_OUTPUT"

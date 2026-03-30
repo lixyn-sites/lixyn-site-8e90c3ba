@@ -1,0 +1,27 @@
+{
+  "generated": "2026-03-30T23:18:35.778777Z",
+  "skills": [
+    {
+      "id": "job-1a972a5e",
+      "title": "TestCo2",
+      "description": "Variante générée par le pipeline Lixyn (job 1a972a5e-bf43-4daf-8b4b-6e750f318125).",
+      "version": "1",
+      "content_md": "# TestCo2\n\nSite **lixyn-site-8e90c3ba** — contenu produit par le worker (template Astro + skills). Build final côté **GitHub Actions** / CI.\n"
+    },
+    {
+      "id": "default",
+      "title": "Défaut Lixyn",
+      "description": "Skill de référence — ton neutre, sections génériques.",
+      "version": "1",
+      "content_md": "# Contenu skill « default »\n\nTexte d’exemple : ce bloc est **fusionné** au build dans `skills.json` et peut être rendu par les pages Astro (liste, détail, excerpts).\n\nLes **skills** portent la variabilité métier ; le **template** garantit la structure et le build.\n"
+    },
+    {
+      "id": "shop-mini",
+      "title": "Commerce minimal",
+      "description": "Variante vitrine courte pour TPE / commerce local.",
+      "version": "1",
+      "vertical": "retail",
+      "content_md": "## Mise en avant\n\n- Horaires et contact visibles en premier plan.\n- Appel à l’action unique (prise de rendez-vous ou téléphone).\n"
+    }
+  ]
+}

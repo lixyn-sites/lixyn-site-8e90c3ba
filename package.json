@@ -1,0 +1,20 @@
+{
+  "name": "lixyn-site-8e90c3ba",
+  "type": "module",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "pnpm@9.15.4",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "deploy:pages": "wrangler pages deploy dist"
+  },
+  "dependencies": {
+    "astro": "^5.7.0",
+    "marked": "^17.0.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4.78.0"
+  }
+}

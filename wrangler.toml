@@ -1,0 +1,8 @@
+# Cloudflare Pages — remplacer `name` par le nom du projet Pages (ex. lixyn-site-a1b2c3d4).
+# Wrangler : `--project-name` en CLI prime sur `name` ; la CI passe toujours --project-name (= nom du dépôt).
+# Déploiement local : `pnpm run deploy:pages` (après build) ou `pnpm exec wrangler pages deploy dist --project-name=...`.
+# Doc : https://developers.cloudflare.com/pages/functions/wrangler-configuration/
+
+name = "lixyn-site-replace-me"
+compatibility_date = "2024-11-01"
+pages_build_output_dir = "dist"
